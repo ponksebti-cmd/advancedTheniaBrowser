@@ -1,4 +1,4 @@
-import { useEffect, useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import {
   ArrowUpRight,
   Globe2,
@@ -67,6 +67,13 @@ const brandIcons: Record<string, IconType> = {
   google: SiGoogle,
 };
 
+export function tileStyle(color: string, softColor: string) {
+  return {
+    '--tile-color': color,
+    '--tile-soft-color': softColor,
+  } as CSSProperties;
+}
+
 export const brandColors: Record<string, { color: string; softColor: string }> = {
   github: { color: '#24292f', softColor: '#efefed' },
   react: { color: '#149eca', softColor: '#e7f6fa' },
@@ -126,15 +133,14 @@ export function Favicon({
   const resolvedBrand = brand || brandForUrl(url);
   const meta = brandColors[resolvedBrand] || { color: 'var(--accent)', softColor: 'var(--accent-soft)' };
   const icon = <BrandIcon brand={resolvedBrand} size={size} color={meta.color} />;
-  if (!boxed) return <span className={cx('inline-flex', className)}>{icon}</span>;
+  if (!boxed) return <span className={cx('brand-glyph inline-flex', className)} style={tileStyle(meta.color, meta.softColor)}>{icon}</span>;
   return (
     <span
-      className={cx('inline-flex shrink-0 items-center justify-center rounded-[7px]', className)}
+      className={cx('brand-tile inline-flex shrink-0 items-center justify-center rounded-[7px]', className)}
       style={{
         width: size + 8,
         height: size + 8,
-        color: meta.color,
-        background: meta.softColor,
+        ...tileStyle(meta.color, meta.softColor),
       }}
     >
       {icon}

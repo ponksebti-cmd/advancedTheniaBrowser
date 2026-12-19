@@ -15,7 +15,7 @@ import type { Favorite, HistoryEntry, Settings } from '../types';
 import { cx, domainFromUrl, relativeTime } from '../lib/browser';
 import { useI18n } from '../i18n';
 import { localizedSampleTitle } from '../data';
-import { BrandIcon, Favicon, IconButton, LogoMark, TextLink } from './ui';
+import { BrandIcon, Favicon, IconButton, LogoMark, TextLink, tileStyle } from './ui';
 
 interface NewTabProps {
   favorites: Favorite[];
@@ -168,7 +168,7 @@ export default function NewTab({
                   title={t('openInNewTabHint', { title: favorite.title })}
                 >
                   <ArrowUpRight size={12} className="absolute end-2.5 top-2.5 opacity-0 transition-opacity group-hover:opacity-50" style={{ color: 'var(--muted)' }} />
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[13px] shadow-sm transition-transform duration-200 group-hover:scale-105" style={{ background: favorite.softColor, color: favorite.color }}>
+                  <span className="brand-tile flex h-10 w-10 items-center justify-center rounded-[13px] shadow-sm transition-transform duration-200 group-hover:scale-105" style={tileStyle(favorite.color, favorite.softColor)}>
                     <BrandIcon brand={favorite.brand} size={21} color={favorite.color} />
                   </span>
                   <span className="max-w-full truncate text-[10.5px] font-medium">{favorite.title}</span>

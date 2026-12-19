@@ -5,6 +5,8 @@
 //! untrusted frontend input and emits page-title, page-load, and download events.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{collections::HashSet, time::Duration};
 use tauri::{
     Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window,
     webview::{DownloadEvent, WebviewBuilder},
@@ -286,6 +288,107 @@ async fn clear_browser_data(window: Window) -> Result<(), String> {
     Ok(())
 }
 
+fn parse_suggestions(value: &Value) -> Vec<String> {
+    let candidates: &[Value] = match value {
+        Value::Array(values) => values
+            .get(1)
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(values),
+        Value::Object(values) => values
+            .get("results")
+            .and_then(Value::as_array)
+            .or_else(|| values.get("suggestions").and_then(Value::as_array))
+            .map(Vec::as_slice)
+            .unwrap_or(&[]),
+        _ => &[],
+    };
+    let mut seen = HashSet::new();
+    let mut suggestions = Vec::new();
+    for candidate in candidates {
+        let text = candidate.as_str().or_else(|| {
+            candidate
+                .get("query")
+                .or_else(|| candidate.get("phrase"))
+                .and_then(Value::as_str)
+        });
+        let Some(text) = text else { continue };
+        let cleaned: String = text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(200)
+            .collect();
+        if cleaned.is_empty() || !seen.insert(cleaned.to_lowercase()) {
+            continue;
+        }
+        suggestions.push(cleaned);
+        if suggestions.len() == 6 {
+            break;
+        }
+    }
+    suggestions
+}
+
+#[tauri::command]
+async fn search_suggestions(engine: String, query: String) -> Result<Vec<String>, String> {
+    let query = query.trim();
+    if query.is_empty() || query.chars().count() > 200 {
+        return Err("invalid_suggestion_query".to_string());
+    }
+    let mut url = match engine.as_str() {
+        "duckduckgo" => Url::parse("https://duckduckgo.com/ac/"),
+        "google" => Url::parse("https://suggestqueries.google.com/complete/search"),
+        "bing" => Url::parse("https://www.bing.com/osjson.aspx"),
+        // The official Brave API needs a private subscription token. This
+        // credential-free web endpoint is best-effort; failure falls back to
+        // the local suggestions already rendered by the frontend.
+        "brave" => Url::parse("https://search.brave.com/api/suggest"),
+        _ => return Err("unsupported_suggestion_engine".to_string()),
+    }
+    .map_err(|_| "invalid_suggestion_provider".to_string())?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        match engine.as_str() {
+            "duckduckgo" => {
+                pairs.append_pair("type", "list");
+                pairs.append_pair("q", query);
+            }
+            "google" => {
+                pairs.append_pair("client", "firefox");
+                pairs.append_pair("q", query);
+            }
+            "bing" => {
+                pairs.append_pair("query", query);
+            }
+            _ => {
+                pairs.append_pair("q", query);
+            }
+        }
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(4))
+        .user_agent(concat!("Thenia/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let response = client
+        .get(url)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err("suggestion_provider_unavailable".to_string());
+    }
+    let payload = response
+        .json::<Value>()
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(parse_suggestions(&payload))
+}
+
 #[tauri::command]
 fn app_info() -> serde_json::Value {
     serde_json::json!({
@@ -307,6 +410,7 @@ pub fn run() {
             hide_browser_views,
             close_browser_view,
             clear_browser_data,
+            search_suggestions,
             app_info,
         ])
         .run(tauri::generate_context!())

@@ -76,6 +76,27 @@
 [data-theme="dark"][data-accent="apricot"] { --accent-soft: #3d2d24; }
 [data-theme="dark"][data-accent="rose"] { --accent-soft: #3d2932; }
 
+/* Keep brand glyphs recognizable without painting their pale light-mode tiles. */
+.brand-tile, .brand-glyph {
+  color: var(--tile-color);
+}
+.brand-tile {
+  background: var(--tile-soft-color);
+}
+.brand-tile > svg, .brand-glyph > svg {
+  color: var(--tile-color);
+}
+[data-theme="dark"] .brand-tile {
+  color: color-mix(in srgb, var(--tile-color) 62%, white);
+  background: color-mix(in srgb, var(--tile-color) 17%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tile-color) 25%, transparent);
+}
+[data-theme="dark"] .brand-tile > svg,
+[data-theme="dark"] .brand-glyph > svg {
+  /* react-icons sets an inline color; override it so dark brands stay visible. */
+  color: color-mix(in srgb, var(--tile-color) 62%, white) !important;
+}
+
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
@@ -269,6 +290,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   text-overflow: ellipsis;
 }
 .address-bar input::placeholder { color: var(--muted); }
+
+.suggestions-popover {
+  position: fixed;
+  z-index: 100;
+  overflow: hidden;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: 0 18px 55px rgba(var(--shadow-color), 0.2), 0 2px 8px rgba(var(--shadow-color), 0.08);
+  backdrop-filter: blur(24px) saturate(150%);
+  animation: suggestions-in 140ms ease-out both;
+}
+.suggestions-list { max-height: min(390px, calc(100dvh - 112px)); }
+.suggestion-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  color: var(--text-soft);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.suggestion-option:hover, .suggestion-option.is-active { background: var(--accent-soft); }
+@keyframes suggestions-in { from { opacity: 0; margin-top: -4px; } to { opacity: 1; margin-top: 0; } }
 
 .new-tab-scroll {
   height: 100%;
@@ -630,6 +680,9 @@ select.field { cursor: pointer; }
 
 
 /* Localization, Arabic typography, and logical RTL layout. */
+[lang="ar"] {
+  font-family: "Noto Sans Arabic Variable", "Noto Sans Arabic", "DM Sans Variable", Tahoma, Arial, sans-serif;
+}
 [dir="rtl"] body {
   font-family: "Noto Sans Arabic Variable", "Noto Sans Arabic", "DM Sans Variable", Tahoma, Arial, sans-serif;
 }
