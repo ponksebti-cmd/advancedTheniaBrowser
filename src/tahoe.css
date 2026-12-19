@@ -7,7 +7,7 @@
   --glass-border: rgba(255, 255, 255, 0.54);
   --glass-border-soft: rgba(255, 255, 255, 0.34);
   --glass-highlight: rgba(255, 255, 255, 0.66);
-  --glass-blur: blur(24px) saturate(165%);
+  --glass-blur: blur(34px) saturate(180%);
 }
 
 [data-theme="dark"] {
@@ -42,11 +42,18 @@ html, body, #root { background: transparent; }
   content: "";
   position: absolute;
   z-index: 0;
-  inset: -35%;
+  inset: -10%;
   pointer-events: none;
-  background: conic-gradient(from 40deg, #c4b5fd, #93c5fd, #99f6e4, #fed7aa, #f5d0fe, #c4b5fd);
-  filter: blur(80px);
-  opacity: 0.30;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(147, 51, 234, 0.95) 0 80px, transparent 81px),
+    radial-gradient(circle at 45% 12%, rgba(59, 130, 246, 0.90) 0 110px, transparent 111px),
+    radial-gradient(circle at 75% 35%, rgba(244, 114, 182, 0.85) 0 90px, transparent 91px),
+    radial-gradient(circle at 30% 80%, rgba(20, 184, 166, 0.85) 0 120px, transparent 121px),
+    radial-gradient(circle at 82% 85%, rgba(249, 115, 22, 0.85) 0 100px, transparent 101px),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 54px),
+    linear-gradient(135deg, #ddd6fe, #bfdbfe 35%, #fef3c7 70%, #ccfbf1);
+  filter: blur(10px) saturate(140%);
+  opacity: 0.72;
   animation: tahoe-aurora 22s ease-in-out infinite alternate;
 }
 
@@ -69,7 +76,7 @@ html, body, #root { background: transparent; }
     linear-gradient(135deg, rgba(var(--app-bg-rgb), 0.92), rgba(var(--app-bg-rgb), 0.80));
 }
 
-[data-theme="dark"] .app-backdrop::before { opacity: 0.13; }
+[data-theme="dark"] .app-backdrop::before { opacity: 0.42; }
 
 @keyframes tahoe-aurora {
   from { transform: translate3d(-3%, -2%, 0) scale(1) rotate(-4deg); }
@@ -77,19 +84,35 @@ html, body, #root { background: transparent; }
 }
 
 .app-shell {
-  --glass-blur: blur(34px) saturate(170%);
   z-index: 1;
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--glass-border);
   border-radius: 30px;
-  background-color: color-mix(in srgb, var(--panel) 64%, transparent);
+  background-color: transparent;
   box-shadow:
     0 32px 90px rgba(var(--glass-rgb), 0.25),
     0 5px 18px rgba(var(--glass-rgb), 0.12),
     inset 0 1px 0 var(--glass-highlight);
+}
+
+/* One backdrop root keeps the frost visible instead of stacking opaque tints. */
+.app-shell::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--panel) 40%, transparent);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.025));
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+
+[data-theme="dark"] .app-shell::before {
+  background-color: color-mix(in srgb, var(--panel) 48%, transparent);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.008));
 }
 
 .app-shell::after {
@@ -105,21 +128,19 @@ html, body, #root { background: transparent; }
 }
 
 .sidebar {
-  --glass-blur: blur(30px) saturate(180%);
+  z-index: 1;
   border: 1px solid var(--glass-border-soft);
   border-inline-end: 1px solid var(--glass-border-soft);
   border-radius: 22px;
-  background-color: color-mix(in srgb, var(--sidebar) 74%, transparent);
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.035));
+  background-color: color-mix(in srgb, var(--sidebar) 26%, transparent);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.025));
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 12px 32px rgba(var(--glass-rgb), 0.10);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }
 
 [data-theme="dark"] .sidebar {
-  background-color: color-mix(in srgb, var(--sidebar) 80%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar) 34%, transparent);
   background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012));
 }
 
@@ -127,37 +148,36 @@ html, body, #root { background: transparent; }
 .sidebar > footer:last-child { border-radius: 0 0 21px 21px; }
 
 .main-panel {
-  --glass-blur: blur(30px) saturate(165%);
+  z-index: 1;
   border: 1px solid var(--glass-border-soft);
   border-radius: 22px;
-  background-color: color-mix(in srgb, var(--panel) 78%, transparent);
+  background-color: color-mix(in srgb, var(--panel) 16%, transparent);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 12px 34px rgba(var(--glass-rgb), 0.09);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }
 
+[data-theme="dark"] .main-panel { background-color: color-mix(in srgb, var(--panel) 20%, transparent); }
+
 .toolbar {
-  --glass-blur: blur(26px) saturate(175%);
   border-bottom: 1px solid var(--border);
   border-radius: 21px 21px 0 0;
-  background-color: color-mix(in srgb, var(--panel) 68%, transparent);
+  background-color: color-mix(in srgb, var(--panel) 40%, transparent);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }
 
 .content-root {
   border-radius: 0 0 21px 21px;
-  background-color: color-mix(in srgb, var(--panel) 80%, transparent);
+  background-color: color-mix(in srgb, var(--panel) 6%, transparent);
 }
+
+[data-theme="dark"] .content-root { background-color: color-mix(in srgb, var(--panel) 8%, transparent); }
 
 .new-tab-scroll {
   background:
-    radial-gradient(ellipse 60% 45% at 85% 0%, rgba(var(--accent-rgb), 0.11), transparent 72%),
-    radial-gradient(ellipse 45% 35% at 5% 90%, rgba(215, 138, 98, 0.065), transparent 75%),
-    linear-gradient(145deg, color-mix(in srgb, var(--panel) 90%, transparent), color-mix(in srgb, var(--panel) 80%, transparent));
+    radial-gradient(ellipse 60% 45% at 85% 0%, rgba(var(--accent-rgb), 0.12), transparent 72%),
+    radial-gradient(ellipse 45% 35% at 5% 90%, rgba(215, 138, 98, 0.08), transparent 75%),
+    linear-gradient(145deg, color-mix(in srgb, var(--panel) 10%, transparent), color-mix(in srgb, var(--panel) 2%, transparent));
 }
 
 .icon-button, .language-button { border-radius: 11px; }
@@ -273,7 +293,7 @@ html, body, #root { background: transparent; }
   padding: 7px;
   border: 1px solid var(--glass-border);
   border-radius: 18px;
-  background-color: color-mix(in srgb, var(--surface) 76%, transparent);
+  background-color: color-mix(in srgb, var(--surface) 68%, transparent);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 24px 65px rgba(var(--glass-rgb), 0.22),
@@ -295,7 +315,7 @@ html, body, #root { background: transparent; }
   --glass-blur: blur(40px) saturate(175%);
   border: 1px solid var(--glass-border);
   border-radius: 28px;
-  background-color: color-mix(in srgb, var(--panel) 84%, transparent);
+  background-color: color-mix(in srgb, var(--panel) 72%, transparent);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 32px 100px rgba(var(--glass-rgb), 0.30),
@@ -303,6 +323,7 @@ html, body, #root { background: transparent; }
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+[data-theme="dark"] .modal-card { background-color: color-mix(in srgb, var(--panel) 78%, transparent); }
 .panel-backdrop {
   background: rgba(35, 29, 52, 0.18);
   -webkit-backdrop-filter: blur(7px);
@@ -315,13 +336,14 @@ html, body, #root { background: transparent; }
   bottom: 18px;
   border: 1px solid var(--glass-border);
   border-radius: 26px;
-  background-color: color-mix(in srgb, var(--panel) 86%, transparent);
+  background-color: color-mix(in srgb, var(--panel) 76%, transparent);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 28px 80px rgba(var(--glass-rgb), 0.25);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+[data-theme="dark"] .side-panel { background-color: color-mix(in srgb, var(--panel) 82%, transparent); }
 [dir="rtl"] .side-panel {
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
@@ -390,7 +412,7 @@ html, body, #root { background: transparent; }
 @media (max-width: 600px) {
   :root { --glass-blur: blur(18px) saturate(150%); }
   .app-backdrop { padding: 6px; border-radius: 22px; }
-  .app-backdrop::before { filter: blur(55px); }
+  .app-backdrop::before { filter: blur(14px) saturate(140%); }
   .app-shell { gap: 5px; padding: 5px; border-radius: 22px; }
   .sidebar.is-collapsed { width: 76px; }
   .sidebar, .main-panel { border-radius: 17px; }
