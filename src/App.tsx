@@ -9,10 +9,12 @@ import NewTab from './components/NewTab';
 import BrowserView from './components/BrowserView';
 import CommandMenu from './components/CommandMenu';
 import SettingsModal, { AboutDialog, FavoriteDialog } from './components/SettingsModal';
+import TranslationDialog from './components/TranslationDialog';
 import { BookmarksPanel, DownloadsPanel, HistoryPanel, PrivacyPanel } from './components/LibraryPanels';
 import { brandColors, brandForUrl } from './components/ui';
 import { initialBookmarks, initialFavorites, initialHistory, initialTabs, defaultSettings, workspaces } from './data';
 import {
+  buildTranslationUrl,
   cx,
   isNewTab,
   isTauri,
@@ -22,7 +24,7 @@ import {
   uid,
 } from './lib/browser';
 import { NEW_TAB_URL } from './types';
-import { useI18n } from './i18n';
+import { useI18n, type Language } from './i18n';
 import type {
   Bookmark,
   DownloadItem,
@@ -84,7 +86,7 @@ function domBounds(element: HTMLDivElement | null) {
 }
 
 export default function App() {
-  const { t: currentT } = useI18n();
+  const { t: currentT, language } = useI18n();
   const tRef = useRef(currentT);
   useEffect(() => { tRef.current = currentT; }, [currentT]);
   // Keep native event subscriptions stable when the interface language changes.
@@ -115,6 +117,8 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [translationOpen, setTranslationOpen] = useState(false);
+  const [addressSuggestionsOpen, setAddressSuggestionsOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
@@ -123,8 +127,9 @@ export default function App() {
   const addressInputRef = useRef<HTMLInputElement>(null);
   const favoriteReturnsToSettings = useRef(false);
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
+  const currentPageUrl = activeTab?.currentUrl || activeTab?.url || NEW_TAB_URL;
   const darkMode = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
-  const overlayOpen = panel !== null || settingsOpen || commandOpen || favoriteOpen || aboutOpen || menuOpen || languageMenuOpen || workspaceMenuOpen;
+  const overlayOpen = panel !== null || settingsOpen || commandOpen || favoriteOpen || aboutOpen || translationOpen || addressSuggestionsOpen || menuOpen || languageMenuOpen || workspaceMenuOpen;
   const bookmarked = Boolean(activeTab && bookmarks.some((bookmark) => bookmark.url === activeTab.url));
 
   const notify = useCallback((message: string, kind: ToastMessage['kind'] = 'default') => {
@@ -166,6 +171,8 @@ export default function App() {
     setFavoriteOpen(false);
     setMenuOpen(false);
     setLanguageMenuOpen(false);
+    setTranslationOpen(false);
+    setAddressSuggestionsOpen(false);
     setWorkspaceMenuOpen(false);
   }, []);
 
@@ -178,6 +185,7 @@ export default function App() {
       id,
       title: titleFromUrl(url, t('newTab')),
       url,
+      currentUrl: url,
       workspaceId,
       history: [url],
       historyIndex: 0,
@@ -199,6 +207,28 @@ export default function App() {
     notify(t('privateTabOpened'), 'success');
   }, [createTab, notify, t]);
   const handleOpenInNewTab = useCallback((url: string) => { createTab(url); }, [createTab]);
+  const handleTranslatePage = useCallback(() => {
+    if (isNewTab(currentPageUrl)) {
+      notify(t('translationUnavailable'), 'error');
+      return;
+    }
+    closeFloatingUI();
+    setTranslationOpen(true);
+  }, [currentPageUrl, closeFloatingUI, notify, t]);
+  const translateActivePage = useCallback((target: Language) => {
+    if (!activeTab || isNewTab(currentPageUrl)) {
+      notify(t('translationUnavailable'), 'error');
+      return;
+    }
+    try {
+      const url = buildTranslationUrl(currentPageUrl, target);
+      createTab(url, activeTab.isPrivate);
+      notify(t('translatedTabOpened'), 'success');
+    } catch {
+      setTranslationOpen(false);
+      notify(t('translationUnavailable'), 'error');
+    }
+  }, [activeTab, currentPageUrl, createTab, notify, t]);
 
   const selectTab = useCallback((id: string) => {
     const selected = tabs.find((tab) => tab.id === id);
@@ -231,6 +261,7 @@ export default function App() {
         id: replacementId,
         title: t('newTab'),
         url: NEW_TAB_URL,
+        currentUrl: NEW_TAB_URL,
         workspaceId: closing.workspaceId,
         history: [NEW_TAB_URL],
         historyIndex: 0,
@@ -270,6 +301,7 @@ export default function App() {
       return {
         ...item,
         url,
+        currentUrl: url,
         title,
         loading: external,
         history: nextHistory.length ? nextHistory : [url],
@@ -289,14 +321,14 @@ export default function App() {
     if (!activeTab || activeTab.historyIndex <= 0) return;
     const index = activeTab.historyIndex - 1;
     const url = activeTab.history[index];
-    setTabs((current) => current.map((tab) => tab.id === activeTab.id ? { ...tab, historyIndex: index, url, title: titleFromUrl(url, t('newTab')), loading: !isNewTab(url) } : tab));
+    setTabs((current) => current.map((tab) => tab.id === activeTab.id ? { ...tab, historyIndex: index, url, currentUrl: url, title: titleFromUrl(url, t('newTab')), loading: !isNewTab(url) } : tab));
   }, [activeTab, t]);
 
   const goForward = useCallback(() => {
     if (!activeTab || activeTab.historyIndex >= activeTab.history.length - 1) return;
     const index = activeTab.historyIndex + 1;
     const url = activeTab.history[index];
-    setTabs((current) => current.map((tab) => tab.id === activeTab.id ? { ...tab, historyIndex: index, url, title: titleFromUrl(url, t('newTab')), loading: !isNewTab(url) } : tab));
+    setTabs((current) => current.map((tab) => tab.id === activeTab.id ? { ...tab, historyIndex: index, url, currentUrl: url, title: titleFromUrl(url, t('newTab')), loading: !isNewTab(url) } : tab));
   }, [activeTab, t]);
 
   const reload = useCallback(() => {
@@ -506,8 +538,8 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
     const setup = async () => {
       const pageUnlisten = await listen<NativePagePayload>('thenia://page-load', (event) => {
-        const { label, status } = event.payload;
-        setTabs((current) => current.map((tab) => nativeLabel(tab.id) === label ? { ...tab, loading: status === 'started' } : tab));
+        const { label, url, status } = event.payload;
+        setTabs((current) => current.map((tab) => nativeLabel(tab.id) === label ? { ...tab, currentUrl: url, loading: status === 'started' } : tab));
       });
       const titleUnlisten = await listen<NativeTitlePayload>('thenia://title-changed', (event) => {
         const { label, title } = event.payload;
@@ -631,6 +663,10 @@ export default function App() {
             <Toolbar
               activeTab={activeTab}
               addressInputRef={addressInputRef}
+              settings={settings}
+              favorites={favorites}
+              bookmarks={bookmarks}
+              history={history}
               bookmarked={bookmarked}
               focusMode={focusMode}
               darkMode={darkMode}
@@ -640,6 +676,8 @@ export default function App() {
               onMenuClose={() => setMenuOpen(false)}
               onLanguageMenuToggle={() => { setLanguageMenuOpen((current) => !current); setMenuOpen(false); }}
               onLanguageMenuClose={() => setLanguageMenuOpen(false)}
+              onTranslatePage={handleTranslatePage}
+              onSuggestionsOpenChange={setAddressSuggestionsOpen}
               onBack={goBack}
               onForward={goForward}
               onReload={reload}
@@ -714,6 +752,14 @@ export default function App() {
           onToggleFocus={toggleFocus}
           onToggleTheme={toggleTheme}
           onNavigate={navigateActive}
+        />
+      )}
+      {translationOpen && activeTab && (
+        <TranslationDialog
+          currentUrl={currentPageUrl}
+          initialTarget={language}
+          onClose={() => setTranslationOpen(false)}
+          onTranslate={translateActivePage}
         />
       )}
       {favoriteOpen && <FavoriteDialog onClose={closeFavoriteDialog} onSave={addFavorite} />}

@@ -16,6 +16,7 @@ export interface Tab {
   id: string;
   title: string;
   url: string;
+  currentUrl: string;
   workspaceId: string;
   history: string[];
   historyIndex: number;
@@ -52,6 +53,7 @@ export interface Settings {
   theme: Theme;
   accent: Accent;
   searchEngine: 'duckduckgo' | 'google' | 'bing' | 'brave';
+  engineSuggestions: boolean;
   showFavorites: boolean;
   showRecent: boolean;
   showQuote: boolean;

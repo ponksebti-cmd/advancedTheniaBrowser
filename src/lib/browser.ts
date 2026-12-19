@@ -55,6 +55,18 @@ export function normalizeAddress(raw: string, settings: Settings) {
   return engines[settings.searchEngine];
 }
 
+export function buildTranslationUrl(value: string, target: 'ar' | 'fr' | 'en') {
+  const page = new URL(value);
+  if (page.protocol !== 'https:' && page.protocol !== 'http:') {
+    throw new Error('unsupported_web_scheme');
+  }
+  const translated = new URL('https://translate.google.com/translate');
+  translated.searchParams.set('sl', 'auto');
+  translated.searchParams.set('tl', target);
+  translated.searchParams.set('u', page.toString());
+  return translated.toString();
+}
+
 export function titleFromUrl(value: string, newTabTitle = 'New tab') {
   if (isNewTab(value)) return newTabTitle;
   try {

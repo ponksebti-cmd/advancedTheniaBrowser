@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +11,7 @@ import {
   History,
   Info,
   Languages,
+  LoaderCircle,
   LockKeyhole,
   MoonStar,
   MoreHorizontal,
@@ -21,14 +23,36 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
-import type { PanelName, Tab } from '../types';
-import { cx, isNewTab } from '../lib/browser';
+import type { Bookmark as BookmarkEntry, Favorite, HistoryEntry, PanelName, Settings, Tab } from '../types';
+import { cx, domainFromUrl, isNewTab } from '../lib/browser';
+import { isWebAddress, localSuggestions } from '../lib/suggestions';
+import { useEngineSuggestions } from '../lib/useEngineSuggestions';
 import { languageOptions, useI18n } from '../i18n';
-import { IconButton, LogoMark } from './ui';
+import { Favicon, IconButton, LogoMark } from './ui';
+
+interface AddressSuggestion {
+  id: string;
+  kind: 'search' | 'local' | 'engine';
+  label: string;
+  detail: string;
+  value: string;
+  url?: string;
+}
+
+const engineNames: Record<Settings['searchEngine'], string> = {
+  duckduckgo: 'DuckDuckGo',
+  google: 'Google',
+  bing: 'Bing',
+  brave: 'Brave Search',
+};
 
 interface ToolbarProps {
   activeTab?: Tab;
   addressInputRef: RefObject<HTMLInputElement | null>;
+  settings: Settings;
+  favorites: Favorite[];
+  bookmarks: BookmarkEntry[];
+  history: HistoryEntry[];
   bookmarked: boolean;
   focusMode: boolean;
   darkMode: boolean;
@@ -38,6 +62,8 @@ interface ToolbarProps {
   onMenuClose: () => void;
   onLanguageMenuToggle: () => void;
   onLanguageMenuClose: () => void;
+  onTranslatePage: () => void;
+  onSuggestionsOpenChange: (open: boolean) => void;
   onBack: () => void;
   onForward: () => void;
   onReload: () => void;
@@ -56,6 +82,10 @@ interface ToolbarProps {
 export default function Toolbar({
   activeTab,
   addressInputRef,
+  settings,
+  favorites,
+  bookmarks,
+  history,
   bookmarked,
   focusMode,
   darkMode,
@@ -65,6 +95,8 @@ export default function Toolbar({
   onMenuClose,
   onLanguageMenuToggle,
   onLanguageMenuClose,
+  onTranslatePage,
+  onSuggestionsOpenChange,
   onBack,
   onForward,
   onReload,
@@ -82,19 +114,129 @@ export default function Toolbar({
   const { t, language, setLanguage, dir } = useI18n();
   const [address, setAddress] = useState('');
   const [focused, setFocused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [suggestionPosition, setSuggestionPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+  const addressFormRef = useRef<HTMLFormElement>(null);
   const internal = !activeTab || isNewTab(activeTab.url);
   const currentLanguage = languageOptions.find((option) => option.id === language) || languageOptions[0];
+  const trimmedAddress = address.trim();
+  const localItems = useMemo(
+    () => localSuggestions(trimmedAddress, favorites, bookmarks, history),
+    [trimmedAddress, favorites, bookmarks, history],
+  );
+  const remoteEnabled = focused
+    && settings.engineSuggestions
+    && !activeTab?.isPrivate
+    && !isWebAddress(trimmedAddress);
+  const { suggestions: engineItems, loading: engineLoading } = useEngineSuggestions(
+    trimmedAddress,
+    settings.searchEngine,
+    remoteEnabled,
+  );
+  const items = useMemo<AddressSuggestion[]>(() => {
+    const result: AddressSuggestion[] = [];
+    if (trimmedAddress) {
+      const webAddress = isWebAddress(trimmedAddress);
+      result.push({
+        id: 'typed',
+        kind: 'search',
+        label: trimmedAddress,
+        detail: webAddress ? t('goToAddress') : t('searchWithEngine', { engine: engineNames[settings.searchEngine] }),
+        value: trimmedAddress,
+      });
+    }
+    result.push(...localItems.map((item) => ({
+      id: `local-${item.source}-${item.id}`,
+      kind: 'local' as const,
+      label: item.title,
+      detail: `${t(item.source === 'favorite' ? 'favoritePlaces' : item.source === 'bookmark' ? 'bookmarks' : 'history')} · ${domainFromUrl(item.url)}`,
+      value: item.url,
+      url: item.url,
+    })));
+    result.push(...engineItems.map((suggestion, index) => ({
+      id: `engine-${index}`,
+      kind: 'engine' as const,
+      label: suggestion,
+      detail: engineNames[settings.searchEngine],
+      value: suggestion,
+    })));
+    return result;
+  }, [trimmedAddress, localItems, engineItems, settings.searchEngine, t]);
+  const suggestionsOpen = focused && items.length > 0;
+
+  useLayoutEffect(() => {
+    if (!suggestionsOpen) {
+      setSuggestionPosition(null);
+      return;
+    }
+    const updatePosition = () => {
+      const rect = addressFormRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const gutter = window.innerWidth <= 600 ? 12 : 16;
+      const width = Math.min(560, window.innerWidth - gutter * 2);
+      const centeredLeft = rect.left + rect.width / 2 - width / 2;
+      const left = Math.max(gutter, Math.min(centeredLeft, window.innerWidth - width - gutter));
+      setSuggestionPosition({ top: rect.bottom + 9, left, width });
+    };
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    if (addressFormRef.current) observer.observe(addressFormRef.current);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [suggestionsOpen]);
 
   useEffect(() => {
-    if (document.activeElement !== addressInputRef.current) {
-      setAddress(activeTab && !isNewTab(activeTab.url) ? activeTab.url : '');
-    }
+    onSuggestionsOpenChange(suggestionsOpen);
+  }, [suggestionsOpen, onSuggestionsOpenChange]);
+  useEffect(() => () => onSuggestionsOpenChange(false), [onSuggestionsOpenChange]);
+
+  useEffect(() => {
+    setAddress(activeTab && !isNewTab(activeTab.url) ? activeTab.url : '');
+    setFocused(false);
   }, [activeTab?.id, activeTab?.url, addressInputRef]);
+
+  useEffect(() => setActiveIndex(0), [trimmedAddress, activeTab?.id]);
+  useEffect(() => {
+    setActiveIndex((current) => Math.min(current, Math.max(0, items.length - 1)));
+  }, [items.length]);
+
+  const chooseSuggestion = (item: AddressSuggestion) => {
+    onNavigate(item.value);
+    setFocused(false);
+    addressInputRef.current?.blur();
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onNavigate(address);
-    addressInputRef.current?.blur();
+    const selected = suggestionsOpen ? items[activeIndex] : undefined;
+    if (selected) chooseSuggestion(selected);
+    else {
+      onNavigate(address);
+      addressInputRef.current?.blur();
+    }
+  };
+
+  const handleAddressKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' && suggestionsOpen) {
+      event.preventDefault();
+      setActiveIndex((current) => (current + 1) % items.length);
+    } else if (event.key === 'ArrowUp' && suggestionsOpen) {
+      event.preventDefault();
+      setActiveIndex((current) => (current - 1 + items.length) % items.length);
+    } else if (event.key === 'Enter' && suggestionsOpen && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      const selected = items[activeIndex] || items[0];
+      if (selected) chooseSuggestion(selected);
+    } else if (event.key === 'Escape') {
+      setAddress(activeTab && !isNewTab(activeTab.url) ? activeTab.url : '');
+      setFocused(false);
+      event.currentTarget.blur();
+    }
   };
 
   return (
@@ -128,7 +270,7 @@ export default function Toolbar({
       </div>
 
       <div className="flex min-w-0 flex-1 justify-center px-1">
-        <form className="address-bar w-full max-w-[690px]" onSubmit={submit} role="search">
+        <form ref={addressFormRef} className="address-bar w-full max-w-[690px]" onSubmit={submit} role="search">
           <span className="flex shrink-0 items-center" style={{ color: activeTab?.isPrivate ? 'var(--accent)' : 'var(--muted)' }}>
             {internal ? <Search size={14} /> : activeTab?.isPrivate ? <LockKeyhole size={13} /> : activeTab?.url.startsWith('https://') ? <ShieldCheck size={14} /> : <Globe2 size={14} />}
           </span>
@@ -136,20 +278,20 @@ export default function Toolbar({
             ref={addressInputRef}
             value={address}
             dir={internal ? dir : 'ltr'}
-            onChange={(event) => setAddress(event.target.value)}
+            onChange={(event) => { setAddress(event.target.value); setActiveIndex(0); }}
             onFocus={() => setFocused(true)}
             onBlur={() => {
               setFocused(false);
               setAddress(activeTab && !isNewTab(activeTab.url) ? activeTab.url : '');
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setAddress(activeTab && !isNewTab(activeTab.url) ? activeTab.url : '');
-                event.currentTarget.blur();
-              }
-            }}
+            onKeyDown={handleAddressKeyDown}
             placeholder={t('addressPlaceholder')}
             aria-label={t('addressLabel')}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen}
+            aria-controls="thenia-address-suggestions"
+            aria-activedescendant={suggestionsOpen ? `thenia-suggestion-${activeIndex}` : undefined}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -170,6 +312,59 @@ export default function Toolbar({
           >
             <Bookmark size={14} fill={bookmarked ? 'currentColor' : 'none'} strokeWidth={1.8} />
           </button>
+          {suggestionsOpen && suggestionPosition && createPortal(
+            <div
+              id="thenia-address-suggestions"
+              className="suggestions-popover"
+              role="listbox"
+              aria-label={t('searchSuggestions')}
+              style={{ top: suggestionPosition.top, left: suggestionPosition.left, width: suggestionPosition.width }}
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              <div className="suggestions-list overflow-y-auto p-1.5">
+                {items.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {item.kind !== 'search' && (index === 0 || items[index - 1].kind !== item.kind) && (
+                      <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--muted)' }} role="presentation">
+                        {item.kind === 'local' ? t('localSuggestions') : t('engineSuggestions')}
+                        {item.kind === 'engine' && engineLoading && <LoaderCircle size={10} className="animate-spin" />}
+                      </div>
+                    )}
+                    <button
+                      id={`thenia-suggestion-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={index === activeIndex}
+                      tabIndex={-1}
+                      className={cx('suggestion-option', index === activeIndex && 'is-active')}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => chooseSuggestion(item)}
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center" style={{ color: item.kind === 'local' ? undefined : 'var(--muted)' }}>
+                        {item.url ? <Favicon url={item.url} size={12} /> : <Search size={14} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11.5px] font-medium" style={{ color: 'var(--text)' }} dir="auto">{item.label}</span>
+                        <span className="mt-0.5 block truncate text-[9px]" style={{ color: 'var(--muted)' }} dir="auto">{item.detail}</span>
+                      </span>
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
+              {engineLoading && items.every((item) => item.kind !== 'engine') && (
+                <div className="flex items-center gap-2 border-t px-3 py-2 text-[9px]" style={{ color: 'var(--muted)', borderColor: 'var(--border)' }}>
+                  <LoaderCircle size={11} className="animate-spin" /> {t('loadingSuggestions')}
+                </div>
+              )}
+              {focused && trimmedAddress.length >= 2 && (
+                <div className="border-t px-3 py-2 text-[9px] leading-4" style={{ color: 'var(--muted)', borderColor: 'var(--border)' }}>
+                  {activeTab?.isPrivate ? t('privateSuggestionsNote') : settings.engineSuggestions && !isWebAddress(trimmedAddress) ? t('remoteSuggestionsNotice', { engine: engineNames[settings.searchEngine] }) : t('localSuggestionsOnly')}
+                </div>
+              )}
+            </div>,
+            document.body,
+          )}
         </form>
       </div>
 
@@ -196,6 +391,8 @@ export default function Toolbar({
                   type="button"
                   role="menuitemradio"
                   aria-checked={language === option.id}
+                  lang={option.id}
+                  dir={option.dir}
                   key={option.id}
                   className={cx('menu-item', language === option.id && 'language-option-active')}
                   onClick={() => {
@@ -208,6 +405,10 @@ export default function Toolbar({
                   {language === option.id && <Check size={13} style={{ color: 'var(--accent)' }} />}
                 </button>
               ))}
+              <div className="menu-separator" />
+              <button type="button" className="menu-item" disabled={internal} onClick={() => { onTranslatePage(); onLanguageMenuClose(); }}>
+                <Languages size={15} /><span className="flex-1">{t('translatePage')}</span>
+              </button>
             </div>
           )}
         </div>

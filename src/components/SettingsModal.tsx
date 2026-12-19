@@ -18,7 +18,7 @@ import {
 import type { Accent, Favorite, Settings, SettingsTab, Theme } from '../types';
 import { cx } from '../lib/browser';
 import { languageOptions, useI18n, type TranslationKey } from '../i18n';
-import { BrandIcon, Favicon, IconButton, LogoMark, Modal, Toggle } from './ui';
+import { BrandIcon, Favicon, IconButton, LogoMark, Modal, Toggle, tileStyle } from './ui';
 
 interface SettingsModalProps {
   initialTab: SettingsTab;
@@ -172,7 +172,7 @@ export default function SettingsModal({
                 <div className="rounded-xl border px-4" style={{ borderColor: 'var(--border)' }}>
                   <SettingsRow title={t('language')} description={t('languageDescription')} control={
                     <select className="field !h-9 !w-[150px]" value={language} onChange={(event) => setLanguage(event.target.value as typeof language)} aria-label={t('language')}>
-                      {languageOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                      {languageOptions.map((option) => <option key={option.id} value={option.id} lang={option.id} dir={option.dir}>{option.label}</option>)}
                     </select>
                   } />
                 </div>
@@ -184,6 +184,7 @@ export default function SettingsModal({
                       <option value="duckduckgo">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave Search</option>
                     </select>
                   } />
+                  <SettingsRow title={t('engineSuggestions')} description={t('engineSuggestionsDescription')} control={<Toggle label={t('engineSuggestions')} checked={settings.engineSuggestions} onChange={(value) => onSettingsChange({ engineSuggestions: value })} />} />
                 </div>
               </SettingsSection>
               <SettingsSection title={t('browsing')}>
@@ -229,7 +230,7 @@ export default function SettingsModal({
                 <div className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--border)' }}>
                   {favorites.map((favorite) => (
                     <div key={favorite.id} className="flex items-center gap-3 border-b px-3 py-2.5 last:border-0" style={{ borderColor: 'var(--border)' }}>
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: favorite.softColor }}><BrandIcon brand={favorite.brand} size={15} color={favorite.color} /></span>
+                      <span className="brand-tile flex h-7 w-7 items-center justify-center rounded-lg" style={tileStyle(favorite.color, favorite.softColor)}><BrandIcon brand={favorite.brand} size={15} color={favorite.color} /></span>
                       <span className="min-w-0 flex-1 truncate text-[10.5px]" style={{ color: 'var(--text-soft)' }}>{favorite.title}</span>
                       <IconButton label={t('removeFavorite', { title: favorite.title })} className="!h-7 !w-7" onClick={() => onRemoveFavorite(favorite.id)}><X size={12} /></IconButton>
                     </div>

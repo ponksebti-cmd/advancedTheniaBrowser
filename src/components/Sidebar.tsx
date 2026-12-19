@@ -19,7 +19,7 @@ import {
 import type { PanelName, Tab, Workspace } from '../types';
 import { cx, isNewTab } from '../lib/browser';
 import { useI18n } from '../i18n';
-import { Favicon, IconButton, LogoMark, WindowControls } from './ui';
+import { Favicon, IconButton, LogoMark, WindowControls, tileStyle } from './ui';
 
 interface SidebarProps {
   workspaces: Workspace[];
@@ -115,8 +115,8 @@ export default function Sidebar({
           aria-expanded={workspaceMenuOpen}
         >
           <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[12px] font-semibold shadow-sm"
-            style={{ color: currentWorkspace.color, background: currentWorkspace.softColor }}
+            className="brand-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[12px] font-semibold shadow-sm"
+            style={tileStyle(currentWorkspace.color, currentWorkspace.softColor)}
           >
             {collapsed ? <Layers3 size={15} /> : currentWorkspaceName.charAt(0)}
           </span>
@@ -147,7 +147,7 @@ export default function Sidebar({
                     onWorkspaceMenuToggle();
                   }}
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md" style={{ color: workspace.color, background: workspace.softColor }}>
+                  <span className="brand-tile flex h-6 w-6 items-center justify-center rounded-md" style={tileStyle(workspace.color, workspace.softColor)}>
                     <SpaceIcon size={12} />
                   </span>
                   <span className="flex-1 font-medium">{workspaceName(workspace.id, workspace.name)}</span>
@@ -261,7 +261,7 @@ export default function Sidebar({
                 style={selected ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: '0 2px 8px rgba(var(--shadow-color), .04)' } : undefined}
                 onClick={() => onSelectWorkspace(workspace.id)}
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ color: workspace.color, background: workspace.softColor }}>
+                <span className="brand-tile flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={tileStyle(workspace.color, workspace.softColor)}>
                   <SpaceIcon size={12} strokeWidth={1.8} />
                 </span>
                 {!collapsed && (
