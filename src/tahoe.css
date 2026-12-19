@@ -26,8 +26,8 @@ html, body, #root { background: transparent; }
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 26px;
-  padding: 20px;
+  border-radius: 0;
+  padding: 0;
   background:
     radial-gradient(ellipse 65% 60% at 4% 0%, rgba(196, 181, 253, 0.68), transparent 70%),
     radial-gradient(ellipse 55% 55% at 96% 12%, rgba(147, 197, 253, 0.48), transparent 72%),
@@ -87,13 +87,10 @@ html, body, #root { background: transparent; }
   z-index: 1;
   gap: 8px;
   padding: 8px;
-  border: 1px solid var(--glass-border);
-  border-radius: 26px;
+  border: 0;
+  border-radius: 0;
   background-color: transparent;
-  box-shadow:
-    0 32px 90px rgba(var(--glass-rgb), 0.25),
-    0 5px 18px rgba(var(--glass-rgb), 0.12),
-    inset 0 1px 0 var(--glass-highlight);
+  box-shadow: none;
 }
 
 /* One backdrop root keeps the frost visible instead of stacking opaque tints. */
@@ -400,8 +397,7 @@ html, body, #root { background: transparent; }
 }
 
 @media (max-width: 900px) {
-  .app-backdrop { padding: 8px; border-radius: 22px; }
-  .app-shell { gap: 6px; padding: 6px; border-radius: 22px; }
+  .app-shell { gap: 6px; padding: 6px; }
   .sidebar, .main-panel { border-radius: 18px; }
   .toolbar { border-radius: 17px 17px 0 0; }
   .content-root { border-radius: 0 0 17px 17px; }
@@ -411,9 +407,8 @@ html, body, #root { background: transparent; }
 
 @media (max-width: 600px) {
   :root { --glass-blur: blur(18px) saturate(150%); }
-  .app-backdrop { padding: 6px; border-radius: 20px; }
   .app-backdrop::before { filter: blur(14px) saturate(140%); }
-  .app-shell { gap: 5px; padding: 5px; border-radius: 20px; }
+  .app-shell { gap: 5px; padding: 5px; }
   .sidebar.is-collapsed { width: 76px; }
   .sidebar, .main-panel { border-radius: 17px; }
   .new-tab-content { padding-inline: 24px !important; }
