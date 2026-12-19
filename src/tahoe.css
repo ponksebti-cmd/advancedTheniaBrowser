@@ -7,7 +7,7 @@
   --glass-border: rgba(255, 255, 255, 0.54);
   --glass-border-soft: rgba(255, 255, 255, 0.34);
   --glass-highlight: rgba(255, 255, 255, 0.66);
-  --glass-blur: blur(34px) saturate(180%);
+  --glass-blur: blur(30px) saturate(180%);
 }
 
 [data-theme="dark"] {
@@ -26,7 +26,7 @@ html, body, #root { background: transparent; }
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 30px;
+  border-radius: 26px;
   padding: 20px;
   background:
     radial-gradient(ellipse 65% 60% at 4% 0%, rgba(196, 181, 253, 0.68), transparent 70%),
@@ -34,8 +34,8 @@ html, body, #root { background: transparent; }
     radial-gradient(ellipse 55% 60% at 82% 100%, rgba(253, 186, 116, 0.38), transparent 72%),
     radial-gradient(ellipse 45% 45% at 12% 92%, rgba(153, 246, 228, 0.34), transparent 72%),
     linear-gradient(135deg, rgba(var(--app-bg-rgb), 0.84), rgba(var(--app-bg-rgb), 0.64));
-  -webkit-backdrop-filter: blur(40px) saturate(155%);
-  backdrop-filter: blur(40px) saturate(155%);
+  -webkit-backdrop-filter: blur(34px) saturate(155%);
+  backdrop-filter: blur(34px) saturate(155%);
 }
 
 .app-backdrop::before {
@@ -88,7 +88,7 @@ html, body, #root { background: transparent; }
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--glass-border);
-  border-radius: 30px;
+  border-radius: 26px;
   background-color: transparent;
   box-shadow:
     0 32px 90px rgba(var(--glass-rgb), 0.25),
@@ -400,8 +400,8 @@ html, body, #root { background: transparent; }
 }
 
 @media (max-width: 900px) {
-  .app-backdrop { padding: 8px; border-radius: 24px; }
-  .app-shell { gap: 6px; padding: 6px; border-radius: 24px; }
+  .app-backdrop { padding: 8px; border-radius: 22px; }
+  .app-shell { gap: 6px; padding: 6px; border-radius: 22px; }
   .sidebar, .main-panel { border-radius: 18px; }
   .toolbar { border-radius: 17px 17px 0 0; }
   .content-root { border-radius: 0 0 17px 17px; }
@@ -411,9 +411,9 @@ html, body, #root { background: transparent; }
 
 @media (max-width: 600px) {
   :root { --glass-blur: blur(18px) saturate(150%); }
-  .app-backdrop { padding: 6px; border-radius: 22px; }
+  .app-backdrop { padding: 6px; border-radius: 20px; }
   .app-backdrop::before { filter: blur(14px) saturate(140%); }
-  .app-shell { gap: 5px; padding: 5px; border-radius: 22px; }
+  .app-shell { gap: 5px; padding: 5px; border-radius: 20px; }
   .sidebar.is-collapsed { width: 76px; }
   .sidebar, .main-panel { border-radius: 17px; }
   .new-tab-content { padding-inline: 24px !important; }
