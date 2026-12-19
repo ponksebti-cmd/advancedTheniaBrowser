@@ -26,7 +26,7 @@ html, body, #root { background: transparent; }
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 0;
+  border-radius: 26px;
   padding: 0;
   background:
     radial-gradient(ellipse 65% 60% at 4% 0%, rgba(196, 181, 253, 0.68), transparent 70%),
@@ -88,7 +88,7 @@ html, body, #root { background: transparent; }
   gap: 8px;
   padding: 8px;
   border: 0;
-  border-radius: 0;
+  border-radius: 26px;
   background-color: transparent;
   box-shadow: none;
 }
@@ -397,6 +397,7 @@ html, body, #root { background: transparent; }
 }
 
 @media (max-width: 900px) {
+  .app-backdrop, .app-shell { border-radius: 22px; }
   .app-shell { gap: 6px; padding: 6px; }
   .sidebar, .main-panel { border-radius: 18px; }
   .toolbar { border-radius: 17px 17px 0 0; }
@@ -407,6 +408,7 @@ html, body, #root { background: transparent; }
 
 @media (max-width: 600px) {
   :root { --glass-blur: blur(18px) saturate(150%); }
+  .app-backdrop, .app-shell { border-radius: 20px; }
   .app-backdrop::before { filter: blur(14px) saturate(140%); }
   .app-shell { gap: 5px; padding: 5px; }
   .sidebar.is-collapsed { width: 76px; }
