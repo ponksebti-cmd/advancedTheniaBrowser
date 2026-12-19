@@ -61,11 +61,14 @@ done
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || \
   die "This script must live inside the Thenia Git repository."
 
-info "Pulling the latest changes (without creating a merge commit)..."
+CURRENT_BRANCH="$(git branch --show-current)"
+[[ -n "$CURRENT_BRANCH" ]] || die "Detached HEAD: check out a branch before updating Thenia."
+
+info "Pulling the latest changes for '$CURRENT_BRANCH' (without creating a merge commit)..."
 if ! git pull --ff-only; then
-  die "Pull failed. Check your connection and any local changes, then try again."
+  die "Pull failed. Check your connection, current branch, and any local changes, then try again."
 fi
-success "Code is up to date."
+success "Code is up to date on '$CURRENT_BRANCH' at $(git rev-parse --short HEAD)."
 
 INSTALL_STAMP="node_modules/.package-lock.json"
 if [[ ! -f "$INSTALL_STAMP" || package.json -nt "$INSTALL_STAMP" || package-lock.json -nt "$INSTALL_STAMP" ]]; then
