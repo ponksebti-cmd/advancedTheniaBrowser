@@ -117,6 +117,7 @@ async fn create_browser_view(
     url: String,
     bounds: ViewBounds,
     incognito: bool,
+    navigate: bool,
 ) -> Result<(), String> {
     validate_label(&label)?;
     validate_bounds(&bounds)?;
@@ -126,11 +127,9 @@ async fn create_browser_view(
 
     if let Some(view) = window.get_webview(&label) {
         apply_bounds(&view, &bounds)?;
-        let should_navigate = view
-            .url()
-            .map(|current| current.as_str() != parsed_url.as_str())
-            .unwrap_or(true);
-        if should_navigate {
+        // Showing an existing tab must not undo redirects or in-page navigation.
+        // Only an explicit address/history change should navigate the view.
+        if navigate {
             view.navigate(parsed_url)
                 .map_err(|error| error.to_string())?;
         }

@@ -126,11 +126,22 @@ export default function App() {
   const contentRef = useRef<HTMLDivElement>(null);
   const addressInputRef = useRef<HTMLInputElement>(null);
   const favoriteReturnsToSettings = useRef(false);
+  // Track requested URLs separately from the page's current URL: websites may
+  // redirect or navigate themselves without the user asking us to reload them.
+  const nativeRequestedUrls = useRef(new Map<string, string>());
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['welcome']));
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const currentPageUrl = activeTab?.currentUrl || activeTab?.url || NEW_TAB_URL;
   const darkMode = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
   const overlayOpen = panel !== null || settingsOpen || commandOpen || favoriteOpen || aboutOpen || translationOpen || addressSuggestionsOpen || menuOpen || languageMenuOpen || workspaceMenuOpen;
+  const visibleBrowserId = useRef<string | null>(null);
+  visibleBrowserId.current = !overlayOpen && activeTab && !isNewTab(activeTab.url) ? activeTab.id : null;
   const bookmarked = Boolean(activeTab && bookmarks.some((bookmark) => bookmark.url === activeTab.url));
+
+  useEffect(() => {
+    if (isTauri) return;
+    setVisitedTabs((current) => current.has(activeTabId) ? current : new Set(current).add(activeTabId));
+  }, [activeTabId]);
 
   const notify = useCallback((message: string, kind: ToastMessage['kind'] = 'default') => {
     const id = uid('toast');
@@ -236,9 +247,6 @@ export default function App() {
     setActiveTabId(id);
     setCurrentWorkspaceId(selected.workspaceId);
     setWorkspaceMenuOpen(false);
-    if (!isNewTab(selected.url)) {
-      setTabs((current) => current.map((tab) => tab.id === id ? { ...tab, loading: true } : tab));
-    }
   }, [tabs]);
 
   const selectWorkspace = useCallback((id: string) => {
@@ -252,7 +260,16 @@ export default function App() {
   const closeTab = useCallback((id: string) => {
     const closing = tabs.find((tab) => tab.id === id);
     if (!closing) return;
-    if (isTauri) invoke('close_browser_view', { label: nativeLabel(id) }).catch(() => undefined);
+    if (isTauri) {
+      nativeRequestedUrls.current.delete(id);
+      invoke('close_browser_view', { label: nativeLabel(id) }).catch(() => undefined);
+    } else {
+      setVisitedTabs((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
 
     const remaining = tabs.filter((tab) => tab.id !== id);
     if (remaining.length === 0) {
@@ -487,6 +504,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri) return;
     if (overlayOpen || !activeTab || isNewTab(activeTab.url)) {
+      if (activeTab && isNewTab(activeTab.url)) nativeRequestedUrls.current.delete(activeTab.id);
       invoke('hide_browser_views').catch(() => undefined);
       return;
     }
@@ -499,13 +517,18 @@ export default function App() {
     const bounds = domBounds(contentRef.current);
     if (!bounds) return;
 
-    setTabs((current) => current.map((tab) => tab.id === id && !tab.loading ? { ...tab, loading: true } : tab));
-    invoke('create_browser_view', { label, url, bounds, incognito })
+    const navigate = nativeRequestedUrls.current.get(id) !== url;
+    nativeRequestedUrls.current.set(id, url);
+    if (navigate) {
+      setTabs((current) => current.map((tab) => tab.id === id && !tab.loading ? { ...tab, loading: true } : tab));
+    }
+    invoke('create_browser_view', { label, url, bounds, incognito, navigate })
       .then(() => {
-        if (cancelled) invoke('set_browser_view_visible', { label, visible: false }).catch(() => undefined);
+        if (cancelled && visibleBrowserId.current !== id) invoke('set_browser_view_visible', { label, visible: false }).catch(() => undefined);
       })
       .catch((error) => {
         if (cancelled) return;
+        if (nativeRequestedUrls.current.get(id) === url) nativeRequestedUrls.current.delete(id);
         setTabs((current) => current.map((tab) => tab.id === id ? { ...tab, loading: false } : tab));
         notify(t('couldNotOpen', { error: nativeErrorText(error) }), 'error');
       });
@@ -693,13 +716,22 @@ export default function App() {
               onShowSidebar={() => setFocusMode(false)}
             />
             <div className="content-root" ref={contentRef}>
-              {activeTab && !isNewTab(activeTab.url) ? (
+              {isTauri && activeTab && !isNewTab(activeTab.url) && (
                 <BrowserView
                   key={activeTab.id}
                   tab={activeTab}
                   onLoad={() => setTabs((current) => current.map((tab) => tab.id === activeTab.id ? { ...tab, loading: false } : tab))}
                 />
-              ) : (
+              )}
+              {!isTauri && tabs.filter((tab) => !isNewTab(tab.url) && (visitedTabs.has(tab.id) || tab.id === activeTabId)).map((tab) => (
+                <div key={tab.id} className="absolute inset-0" style={{ display: tab.id === activeTabId ? undefined : 'none' }}>
+                  <BrowserView
+                    tab={tab}
+                    onLoad={() => setTabs((current) => current.map((item) => item.id === tab.id ? { ...item, loading: false } : item))}
+                  />
+                </div>
+              ))}
+              {(!activeTab || isNewTab(activeTab.url)) && (
                 <NewTab
                   key={activeTab?.id || 'new-tab'}
                   favorites={favorites}
